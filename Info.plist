@@ -4,6 +4,16 @@
 <dict>
     <key>CFBundleDisplayName</key>
     <string>二维码识别</string>
+    <key>CFBundleName</key>
+    <string>二维码识别</string>
+    <key>CFBundleExecutable</key>
+    <string>QRToolIOS</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.qrtool.local.ios</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
     <key>CFBundleShortVersionString</key>
     <string>1.0.0</string>
     <key>CFBundleVersion</key>
@@ -14,13 +24,17 @@
     </array>
     <key>UILaunchScreen</key>
     <dict/>
+    <key>UIRequiredDeviceCapabilities</key>
+    <array>
+        <string>arm64</string>
+    </array>
+    <key>UIRequiresFullScreen</key>
+    <true/>
     <key>UISupportedInterfaceOrientations</key>
     <array>
         <string>UIInterfaceOrientationPortrait</string>
         <string>UIInterfaceOrientationLandscapeLeft</string>
         <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
-    <key>UIRequiresFullScreen</key>
-    <true/>
 </dict>
 </plist>
