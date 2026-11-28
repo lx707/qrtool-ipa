@@ -18,13 +18,12 @@ jobs:
         run: |
           xcodebuild -project QRToolIOS.xcodeproj -target QRToolIOS \
             -sdk iphoneos -configuration Release \
-            -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY= build
 
       - name: Package IPA
         run: |
           mkdir Payload
-          cp -R "build/Build/Products/Release-iphoneos/QRToolIOS.app" Payload/
+          cp -R "build/Release-iphoneos/QRToolIOS.app" Payload/
           zip -qry qrtool-1.0.0.ipa Payload
           mkdir out
           cp qrtool-1.0.0.ipa out/
