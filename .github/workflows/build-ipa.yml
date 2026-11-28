@@ -1,0 +1,36 @@
+name: Build IPA
+
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build app (unsigned, device arm64)
+        run: |
+          xcodebuild -project QRToolIOS.xcodeproj -target QRToolIOS \
+            -sdk iphoneos -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY= build
+
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          cp -R "build/Build/Products/Release-iphoneos/QRToolIOS.app" Payload/
+          zip -qry qrtool-1.0.0.ipa Payload
+          mkdir out
+          cp qrtool-1.0.0.ipa out/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qrtool-ipa
+          path: out/qrtool-1.0.0.ipa
