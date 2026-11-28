@@ -24,6 +24,8 @@ jobs:
         run: |
           mkdir Payload
           cp -R "build/Release-iphoneos/QRToolIOS.app" Payload/
+          mkdir -p Payload/QRToolIOS.app/zh_CN.lproj
+          printf '/* Chinese localization */' > Payload/QRToolIOS.app/zh_CN.lproj/Localizable.strings
           zip -qry qrtool-1.0.0.ipa Payload
           mkdir out
           cp qrtool-1.0.0.ipa out/
