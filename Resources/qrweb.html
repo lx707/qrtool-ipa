@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二维码识别工具</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="二维码识别">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Microsoft YaHei UI", system-ui, sans-serif; background: #eef1f5; color: #1f2937; }
+  header { background: #1e3a8a; color: #fff; padding: 14px 26px; display: flex; align-items: baseline; gap: 14px; }
+  header h1 { font-size: 20px; margin: 0; font-weight: 600; }
+  header .sub { font-size: 12px; opacity: .85; }
+  main { display: flex; gap: 16px; padding: 18px; max-width: 1000px; margin: 0 auto; align-items: stretch; }
+  section { background: #fff; border-radius: 12px; box-shadow: 0 1px 5px rgba(15,23,42,.08); padding: 16px; }
+  #left { flex: 1; min-width: 0; }
+  #right { flex: 1.15; min-width: 0; display: flex; flex-direction: column; }
+  #dropzone { border: 2px dashed #9db0d0; border-radius: 12px; min-height: 250px; display: flex; flex-direction: column;
+              align-items: center; justify-content: center; cursor: pointer; transition: .15s; text-align: center; color: #64748b; padding: 12px; position: relative; }
+  #clearimg { position: absolute; top: 10px; right: 10px; margin: 0; padding: 6px 14px; font-size: 13px;
+              background: rgba(239,68,68,.93); z-index: 5; }
+  #clearimg:hover { background: #dc2626; }
+  #dropzone.drag { border-color: #2563eb; background: #eff6ff; color: #2563eb; }
+  #preview { max-width: 100%; max-height: 230px; border-radius: 8px; }
+  #dz-hint { line-height: 2; font-size: 14px; pointer-events: none; }
+  button { background: #2563eb; color: #fff; border: 0; border-radius: 8px; padding: 9px 18px; font-size: 14px; cursor: pointer; margin-top: 12px; }
+  button:hover { background: #1d4ed8; }
+  button.gray { background: #64748b; } button.gray:hover { background: #475569; }
+  label { display: block; margin: 14px 0 6px; font-size: 13px; color: #475569; font-weight: 600; }
+  section > button:first-of-type { margin-top: 14px; }
+  #result { width: 100%; min-height: 190px; border: 1px solid #d7dde5; border-radius: 8px; padding: 10px 12px;
+            font-size: 15px; line-height: 1.6; resize: vertical; outline: none; }
+  #result:focus { border-color: #2563eb; }
+  #result.err { border-color: #f87171; color: #b91c1c; background: #fef2f2; }
+  .tip { font-size: 12px; color: #94a3b8; margin-top: 10px; line-height: 1.8; }
+  #history { list-style: none; margin: 0; padding: 0; max-height: 140px; overflow: auto; }
+  #history li { padding: 7px 10px; border: 1px solid #e2e8f0; border-radius: 7px; margin-bottom: 6px; font-size: 13px;
+                cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #history li:hover { background: #f1f5f9; }
+  #history .empty { color: #cbd5e1; cursor: default; border-style: dashed; }
+  .row { display: flex; gap: 10px; }
+  .row button { flex: 1; }
+  @media (max-width: 700px) {
+    main { flex-direction: column; padding: 10px; gap: 10px; }
+    #dropzone { min-height: 190px; }
+    #result { min-height: 140px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>二维码识别工具</h1>
+  <span class="sub">二维码 → 文字 · 本地运行 · 图片不会上传到任何外部服务器</span>
+</header>
+<main>
+  <section id="left">
+    <div id="dropzone" title="点击选择文件">
+      <img id="preview" hidden alt="">
+      <div id="dz-hint">🖼️ 把二维码图片<b>拖到这里</b><br>或截图后按 <b>Ctrl+V</b> 粘贴<br>或点击本区域选择文件</div>
+      <button id="clearimg" hidden title="删除图片，换下一个二维码">✕ 删除图片</button>
+    </div>
+    <button id="pick">选择图片文件</button>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+    <div class="tip">
+      💡 推荐流程：按 <b>Win+Shift+S</b> 截下二维码 → 回到本页面按 <b>Ctrl+V</b> → 右侧立刻出结果。<br>
+      支持 PNG / JPG / BMP / GIF / WebP / SVG 等格式。<br>
+      ✅ 本页面双击直接打开即可使用（浏览器内置解码）；通过「二维码识别网站.bat」启动则使用 qrtool 引擎。
+    </div>
+  </section>
+  <section id="right">
+    <label>识别结果</label>
+    <textarea id="result" readonly placeholder="解析出的文字会显示在这里"></textarea>
+    <div class="row">
+      <button id="copy">复制结果</button>
+      <button id="clear" class="gray">清空历史</button>
+    </div>
+    <label>历史记录（点击可重新载入）</label>
+    <ul id="history"></ul>
+  </section>
+</main>
+<script src="qrjs.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const dz = $('dropzone'), preview = $('preview'), hint = $('dz-hint');
+const fileIn = $('file'), result = $('result'), hist = $('history');
+let items = [];
+try { items = JSON.parse(localStorage.getItem('qr_history') || '[]'); } catch (e) { items = []; }
+
+function renderHist() {
+  hist.innerHTML = '';
+  if (!items.length) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = '暂无记录';
+    hist.appendChild(li);
+    return;
+  }
+  items.forEach(h => {
+    const li = document.createElement('li');
+    li.textContent = h.text;
+    li.title = h.text;
+    li.onclick = () => setResult(h.text, false);
+    hist.appendChild(li);
+  });
+}
+function addHistory(text) {
+  items.unshift({ text: text, time: Date.now() });
+  items = items.slice(0, 20);
+  localStorage.setItem('qr_history', JSON.stringify(items));
+  renderHist();
+}
+function setResult(text, isErr) {
+  result.value = text;
+  result.classList.toggle('err', !!isErr);
+}
+const clearBtn = $('clearimg');
+function showPreview(blob) {
+  if (preview.src) URL.revokeObjectURL(preview.src);
+  preview.src = URL.createObjectURL(blob);
+  preview.hidden = false;
+  hint.hidden = true;
+  clearBtn.hidden = false;
+}
+function removeImage() {
+  if (preview.src) URL.revokeObjectURL(preview.src);
+  preview.removeAttribute('src');
+  preview.hidden = true;
+  hint.hidden = false;
+  clearBtn.hidden = true;
+}
+clearBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  removeImage();
+});
+// 引擎选择：通过 bat 启动的本地服务用 qrtool 引擎；直接双击打开本页面（file://）用浏览器内置 jsQR 引擎
+const forceJsQR = new URLSearchParams(location.search).get('engine') === 'jsqr';
+const serverMode = location.protocol.indexOf('http') === 0 && !forceJsQR;
+
+async function decodeWithJsQR(blob) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => reject(new Error('图片无法读取'));
+      im.src = url;
+    });
+    const big = Math.max(img.naturalWidth, img.naturalHeight);
+    const scale = big > 2000 ? 2000 / big : 1;
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(img, 0, 0, w, h);
+    const id = cx.getImageData(0, 0, w, h);
+    const code = window.jsQR(id.data, id.width, id.height, { inversionAttempts: 'attemptBoth' });
+    if (code && code.data) return { ok: true, text: code.data };
+    return { ok: false, error: '图片中没有识别到二维码' };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function decodeBlob(blob) {
+  showPreview(blob);
+  setResult('识别中…', false);
+  try {
+    const j = serverMode
+      ? await (async () => {
+          const res = await fetch('/decode', { method: 'POST', body: blob });
+          return await res.json();
+        })()
+      : await decodeWithJsQR(blob);
+    if (j.ok) { setResult(j.text, false); addHistory(j.text); }
+    else { setResult('❌ 识别失败：' + (j.error || '未识别到二维码'), true); }
+  } catch (err) {
+    if (serverMode) {
+      setResult('❌ 无法连接本地解码服务：请关闭本页面，双击"二维码识别网站.bat"启动后再操作。', true);
+    } else {
+      setResult('❌ 识别失败：' + err, true);
+    }
+  }
+}
+dz.addEventListener('click', () => fileIn.click());
+$('pick').addEventListener('click', () => fileIn.click());
+fileIn.addEventListener('change', e => { [...e.target.files].forEach(f => decodeBlob(f)); e.target.value = ''; });
+['dragover', 'dragenter'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drag'); }));
+['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drag'); }));
+dz.addEventListener('drop', e => { [...e.dataTransfer.files].forEach(f => decodeBlob(f)); });
+document.addEventListener('paste', e => {
+  const clips = e.clipboardData && e.clipboardData.items;
+  if (!clips) return;
+  for (const item of clips) {
+    if (item.type && item.type.indexOf('image') === 0) {
+      const f = item.getAsFile();
+      if (f) { decodeBlob(f); e.preventDefault(); }
+      break;
+    }
+  }
+});
+$('copy').addEventListener('click', async () => {
+  if (!result.value) return;
+  try { await navigator.clipboard.writeText(result.value); }
+  catch (err) { result.select(); document.execCommand('copy'); }
+  $('copy').textContent = '已复制 ✓';
+  setTimeout(() => { $('copy').textContent = '复制结果'; }, 1200);
+});
+$('clear').addEventListener('click', () => {
+  items = [];
+  localStorage.removeItem('qr_history');
+  renderHist();
+});
+renderHist();
+</script>
+</body>
+</html>
